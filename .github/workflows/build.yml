@@ -17,8 +17,10 @@ jobs:
           SDK="/usr/local/lib/android/sdk"
           SDKMGR="$SDK/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMGR" --sdk_root="$SDK" "platforms;android-33" "build-tools;33.0.2"
+          ln -sfn "$SDK/cmdline-tools/latest" "$SDK/tools"
           mkdir -p ~/.buildozer/android/platform
-          ln -s "$SDK" ~/.buildozer/android/platform/android-sdk
+          ln -sfn "$SDK" ~/.buildozer/android/platform/android-sdk
+
 
       - name: Install Buildozer
         run: |
