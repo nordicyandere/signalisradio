@@ -12,12 +12,13 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Set up Android SDK & Build-Tools
-        uses: android-actions/setup-android@v3
-
       - name: Install Android Build-Tools 33
         run: |
-          yes | sdkmanager "platforms;android-33" "build-tools;33.0.2"
+          SDK="/usr/local/lib/android/sdk"
+          SDKMGR="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMGR" --sdk_root="$SDK" "platforms;android-33" "build-tools;33.0.2"
+          mkdir -p ~/.buildozer/android/platform
+          ln -s "$SDK" ~/.buildozer/android/platform/android-sdk
 
       - name: Install Buildozer
         run: |
@@ -27,11 +28,7 @@ jobs:
           pip install buildozer cython==0.29.36 setuptools
 
       - name: Build APK
-        env:
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
         run: |
-          mkdir -p ~/.buildozer/android/platform
-          ln -s "$ANDROID_HOME" ~/.buildozer/android/platform/android-sdk
           yes | buildozer -v android debug
 
       - name: Upload APK
