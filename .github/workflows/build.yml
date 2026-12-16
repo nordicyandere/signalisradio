@@ -12,6 +12,14 @@ jobs:
         with:
           python-version: '3.10'
 
+      - name: Cache Buildozer Global & Local Dirs
+        uses: actions/cache@v4
+        with:
+          path: |
+            .buildozer
+            ~/.buildozer
+          key: buildozer-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+
       - name: Install Android SDK, Build-Tools 33 & NDK 25b
         run: |
           SDK="/usr/local/lib/android/sdk"
@@ -26,7 +34,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev automake libltdl-dev
-          pip install --upgrade pip
+          pip install "pip<24.1"
           pip install buildozer==1.5.0 cython==0.29.36 setuptools
 
       - name: Build APK
@@ -36,7 +44,6 @@ jobs:
           export PATH="$JAVA_HOME/bin:$PATH"
           set -o pipefail
           yes | buildozer -v android debug | tee build.log || (echo "=== ERROR SUMMARY ===" && grep -iE "error:|exception|failure|failed|what went wrong" build.log | tail -n 35 && exit 1)
-
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
