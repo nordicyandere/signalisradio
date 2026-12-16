@@ -42,8 +42,7 @@ jobs:
           JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
         run: |
           export PATH="$JAVA_HOME/bin:$PATH"
-          set -o pipefail
-          yes | buildozer -v android debug | tee build.log || (echo "=== ERROR SUMMARY ===" && grep -iE "error:|exception|failure|failed|what went wrong" build.log | tail -n 35 && exit 1)
+          buildozer -v android debug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
