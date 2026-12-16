@@ -1,0 +1,21 @@
+[app]
+title = Signalis Radio
+package.name = signalisradio
+package.domain = org.lstr512
+source.dir = .
+source.include_exts = py,png,jpg,kv,atlas
+version = 0.1
+requirements = python3,kivy==2.3.0,pyjnius,pykakasi
+orientation = landscape
+fullscreen = 1
+android.permissions = INTERNET,RECORD_AUDIO,WAKE_LOCK
+android.api = 33
+android.minapi = 24
+android.accept_sdk_license = True
+android.archs = arm64-v8a
+android.allow_backup = True
+android.manifest.application_arguments = android:usesCleartextTraffic="true"
+
+[buildozer]
+log_level = 2
+warn_on_root = 1
