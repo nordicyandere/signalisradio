@@ -5,7 +5,7 @@ package.domain = org.lstr512
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas
 version = 0.1
-requirements = python3,kivy==2.3.0,pyjnius,pykakasi
+requirements = python3==3.11.9,kivy==2.3.0,pyjnius,pykakasi
 orientation = landscape
 fullscreen = 1
 android.permissions = INTERNET,RECORD_AUDIO,WAKE_LOCK
