@@ -392,6 +392,20 @@ if IS_ANDROID:
         def onPrepared(self, mp):
             self.engine._on_prepared(mp)
 
+if IS_ANDROID:
+    class _OnErrorListener(PythonJavaClass):
+        __javainterfaces__ = ["android/media/MediaPlayer$OnErrorListener"]
+        __javacontext__ = "app"
+
+        def __init__(self, engine):
+            super().__init__()
+            self.engine = engine
+
+        @java_method("(Landroid/media/MediaPlayer;II)Z")
+        def onError(self, mp, what, extra):
+            self.engine.last_status = f"MP ERR ({what}, {extra})"
+            print(f"[ANDROID-MP] Error what={what}, extra={extra}")
+            return True
 
 class AndroidStreamEngine:
     """Streams live internet radio on Android via android.media.MediaPlayer + Visualizer FFT."""
@@ -466,33 +480,46 @@ class AndroidStreamEngine:
             return
         self.current_url = url
         self.is_prepared = False
+        self.last_status = "TUNING..."
 
-        if not IS_ANDROID:
-            if getattr(self, "_vlc_player", None) is not None:
-                if not url or url.startswith("morse://"):
-                    self._vlc_player.stop()
-                else:
-                    media = self._vlc_inst.media_new(url)
+        if IS_ANDROID and self.player is not None:
+            try:
+                self.player.reset()
+            except Exception:
+                pass
+        elif not IS_ANDROID and getattr(self, "_vlc_player", None) is not None:
+            self._vlc_player.stop()
+
+        if not url or url.startswith("morse://"):
+            self.last_status = "CW BEACON" if url else "IDLE"
+            return
+
+        def _connect_worker(target_url: str):
+            final_url = self._resolve_stream_url(target_url)
+            if self.current_url != target_url:
+                return
+
+            if IS_ANDROID and self.player is not None:
+                try:
+                    ctx = PythonActivity.mActivity
+                    uri = Uri.parse(final_url)
+                    headers = HashMap()
+                    headers.put("User-Agent", "VLC/3.0.20 LibVLC/3.0.20")
+                    headers.put("Icy-MetaData", "0")
+                    self.player.setDataSource(ctx, uri, headers)
+                    self.player.prepareAsync()
+                except Exception as e:
+                    self.last_status = f"JNI ERR: {type(e).__name__}"
+            elif not IS_ANDROID and getattr(self, "_vlc_player", None) is not None:
+                try:
+                    media = self._vlc_inst.media_new(final_url)
                     self._vlc_player.set_media(media)
                     self._vlc_player.play()
-            return
+                    self.is_prepared = True
+                except Exception as e:
+                    self.last_status = f"VLC ERR: {type(e).__name__}"
 
-        if self.player is None:
-            return
-        try:
-            self.player.reset()
-            if not url or url.startswith("morse://"):
-                return
-            ctx = PythonActivity.mActivity
-            uri = Uri.parse(url)
-            headers = HashMap()
-            headers.put("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36")
-            headers.put("Icy-MetaData", "0")
-            self.player.setDataSource(ctx, uri, headers)
-            self.player.prepareAsync()
-        except Exception as e:
-            print(f"[ANDROID-MP] Tune error for {url}: {e}")
-
+        threading.Thread(target=_connect_worker, args=(url,), daemon=True).start()
 
 
     def set_volume(self, level: float):
@@ -557,6 +584,34 @@ class AndroidStreamEngine:
                     self.player.reset()
             except Exception:
                 pass
+
+    STRICT_ANDROID_TEST = True  # Enforces Android MediaPlayer rules even when testing on PC
+
+    def _resolve_stream_url(self, target_url: str) -> str:
+        """Resolves redirects and validates stream compatibility for Android MediaPlayer."""
+        try:
+            ssl_ctx = ssl._create_unverified_context()
+            req = urllib.request.Request(
+                target_url,
+                headers={"User-Agent": "VLC/3.0.20 LibVLC/3.0.20"},
+            )
+            with urllib.request.urlopen(req, timeout=5, context=ssl_ctx) as resp:
+                final_url = resp.geturl()
+                ctype = resp.headers.get("Content-Type", "").lower()
+                # Check if stream is MP3/AAC (formats Android MediaPlayer natively supports)
+                if self.STRICT_ANDROID_TEST and not any(
+                    t in ctype for t in ("audio/", "mpeg", "aac", "ogg", "octet-stream")
+                ):
+                    self.last_status = f"BAD TYPE: {ctype[:18]}"
+                    return ""
+                self.last_status = f"OK ({resp.status}) {ctype.split('/')[-1][:8]}"
+                return final_url
+        except Exception as e:
+            self.last_status = f"NET ERR: {type(e).__name__}"
+            return ""
+
+				
+				
 C_BG_DARK = get_color_from_hex("#08080A")
 C_PANEL_BG = get_color_from_hex("#101014")
 C_ORANGE = get_color_from_hex("#E84A1B")
@@ -843,10 +898,14 @@ class SignalisRadioAndroidApp(App):
         right.add_widget(self.power_btn)
 
         diag_txt = f"AUDIO: {self.stream_engine.backend} | LSTR-512"
-        diag_lbl = self._mono_label(diag_txt, C_CYAN, "9sp")
-        diag_lbl.size_hint_y = None
-        diag_lbl.height = dp(18)
-        right.add_widget(diag_lbl)
+        self.diag_lbl = Label(
+            text=diag_txt, font_name="RobotoMono-Regular", font_size="9sp",
+            bold=True, color=C_CYAN, size_hint_y=None, height=dp(22),
+            halign="center", valign="middle"
+        )
+        self.diag_lbl.bind(size=self.diag_lbl.setter("text_size"))
+        right.add_widget(self.diag_lbl)
+
 
         self._update_signal()
         Clock.schedule_interval(self._animate, 1.0 / 20.0)
@@ -1040,6 +1099,9 @@ class SignalisRadioAndroidApp(App):
         self.scale_widget.redraw()
         self.fft_widget.redraw()
         self.radar_widget.redraw()
+        # Inside _animate():
+        self.diag_lbl.text = f"{self.stream_engine.backend} | {self.stream_engine.last_status}"
+
 
     def on_stop(self):
         self.static_synth.stop()
