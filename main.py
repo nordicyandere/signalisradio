@@ -41,6 +41,10 @@ if IS_ANDROID:
     AudioAttributesBuilder = autoclass("android.media.AudioAttributes$Builder")
     AudioAttributes = autoclass("android.media.AudioAttributes")
     Visualizer = autoclass("android.media.audiofx.Visualizer")
+    Uri = autoclass("android.net.Uri")
+    HashMap = autoclass("java.util.HashMap")
+    PythonActivity = autoclass("org.kivy.android.PythonActivity")
+
 
 
 def to_romaji(text: str) -> str:
@@ -479,10 +483,16 @@ class AndroidStreamEngine:
             self.player.reset()
             if not url or url.startswith("morse://"):
                 return
-            self.player.setDataSource(url)
+            ctx = PythonActivity.mActivity
+            uri = Uri.parse(url)
+            headers = HashMap()
+            headers.put("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36")
+            headers.put("Icy-MetaData", "0")
+            self.player.setDataSource(ctx, uri, headers)
             self.player.prepareAsync()
         except Exception as e:
-            print(f"[ANDROID-MP] Tune error: {e}")
+            print(f"[ANDROID-MP] Tune error for {url}: {e}")
+
 
 
     def set_volume(self, level: float):
