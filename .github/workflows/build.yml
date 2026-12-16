@@ -30,9 +30,12 @@ jobs:
           pip install buildozer==1.5.0 cython==0.29.36 setuptools
 
       - name: Build APK
+        env:
+          JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
         run: |
+          export PATH="$JAVA_HOME/bin:$PATH"
           set -o pipefail
-          yes | buildozer -v android debug | tee build.log || (echo "=== ERROR SUMMARY ===" && grep -iE "error:|exception|traceback|failed" build.log | tail -n 30 && exit 1)
+          yes | buildozer -v android debug | tee build.log || (echo "=== ERROR SUMMARY ===" && grep -iE "error:|exception|failure|failed|what went wrong" build.log | tail -n 35 && exit 1)
 
 
       - name: Upload APK
